@@ -2734,6 +2734,80 @@
       showToast('Ordem das salas atualizada com sucesso!');
     }
 
+    function moveBlockPosition(blockIdx, delta) {
+      if (!isAdmin) return;
+      const blocks = getActiveCampusBlocks();
+      const targetIdx = blockIdx + delta;
+      if (targetIdx < 0 || targetIdx >= blocks.length) return;
+
+      const [block] = blocks.splice(blockIdx, 1);
+      blocks.splice(targetIdx, 0, block);
+      saveToStorage();
+      renderTabs();
+      renderActiveView();
+      safeCreateIcons();
+      showToast(`"${block.bloco}" movido ${delta < 0 ? 'para cima' : 'para baixo'}.`);
+    }
+
+    function deleteBlock(blockIdx) {
+      if (!isAdmin) return;
+      const blocks = getActiveCampusBlocks();
+      const block = blocks[blockIdx];
+      if (!block) return;
+
+      const roomCount = (block.rooms || []).length;
+      const hasAllocations = (block.rooms || []).some(room =>
+        room.schedule && Object.values(room.schedule).some(value => String(value || '').trim())
+      );
+      const warning = hasAllocations
+        ? '\\n\\nAtenção: o bloco contém alocações de turmas.'
+        : '';
+
+      if (!confirm(`Excluir "${block.bloco}" e suas ${roomCount} salas?${warning}\\n\\nEssa ação não pode ser desfeita.`)) return;
+
+      blocks.splice(blockIdx, 1);
+      if (selectedBlockFilter === block.bloco) selectedBlockFilter = 'ALL';
+
+      saveToStorage();
+      renderTabs();
+      renderActiveView();
+      safeCreateIcons();
+      showToast(`Bloco "${block.bloco}" excluído.`);
+    }
+
+    function configureRowsPerFileira(blockIdx) {
+      if (!isAdmin) return;
+      const blocks = getActiveCampusBlocks();
+      const block = blocks[blockIdx];
+      if (!block) return;
+
+      const isBlock3Floor4 = block.bloco.includes('4° ANDAR') && block.rooms.length >= 14;
+      const defaultValue = block.roomsPerFileira !== undefined
+        ? block.roomsPerFileira
+        : (isBlock3Floor4 ? 7 : Math.max(block.rooms.length, 1));
+
+      const answer = prompt(
+        `Quantas salas devem aparecer em cada fileira de "${block.bloco}"?\\nDigite 0 para mostrar todas as salas em uma única fileira.`,
+        String(defaultValue)
+      );
+
+      if (answer === null) return;
+      const quantity = Number(answer.trim());
+
+      if (!Number.isInteger(quantity) || quantity < 0) {
+        showToast('Informe um número inteiro igual ou maior que zero.');
+        return;
+      }
+
+      block.roomsPerFileira = quantity;
+      saveToStorage();
+      renderActiveView();
+      safeCreateIcons();
+      showToast(quantity === 0
+        ? 'Divisão desativada: todas as salas ficam em uma fileira.'
+        : `Fileiras configuradas com até ${quantity} salas cada.`);
+    }
+
     function getActiveCampusBlocks() {
       return multiCampusData[activeCampus] || [];
     }
@@ -2927,9 +3001,25 @@
               </div>
               <div class="flex items-center gap-2">
                 ${isAdmin ? `
+                  <button type="button" onclick="moveBlockPosition(${originalBlockIdx}, -1)" ${originalBlockIdx === 0 ? 'disabled' : ''} title="Mover bloco/andar para cima" class="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider bg-white/10 hover:bg-white/20 text-white rounded-md border border-white/20 transition-all disabled:opacity-40 disabled:cursor-not-allowed">
+                    <i data-lucide="chevron-up" class="w-3.5 h-3.5 text-amber-300"></i>
+                    <span class="hidden sm:inline">Subir</span>
+                  </button>
+                  <button type="button" onclick="moveBlockPosition(${originalBlockIdx}, 1)" ${originalBlockIdx === blocks.length - 1 ? 'disabled' : ''} title="Mover bloco/andar para baixo" class="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider bg-white/10 hover:bg-white/20 text-white rounded-md border border-white/20 transition-all disabled:opacity-40 disabled:cursor-not-allowed">
+                    <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-amber-300"></i>
+                    <span class="hidden sm:inline">Descer</span>
+                  </button>
+                  <button type="button" onclick="configureRowsPerFileira(${originalBlockIdx})" title="Definir quantas salas aparecem em cada fileira" class="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider bg-amber-300/20 hover:bg-amber-300/35 text-white rounded-md border border-amber-200/40 transition-all">
+                    <i data-lucide="columns-3" class="w-3.5 h-3.5 text-amber-300"></i>
+                    <span class="hidden sm:inline">Dividir fileiras</span>
+                  </button>
                   <button onclick="openReorderModal(${originalBlockIdx})" title="Alterar a ordem das salas deste bloco" class="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider bg-white/10 hover:bg-white/20 text-white rounded-md border border-white/20 transition-all">
                     <i data-lucide="arrow-up-down" class="w-3.5 h-3.5 text-amber-300"></i>
                     <span class="hidden sm:inline">Reordenar</span>
+                  </button>
+                  <button type="button" onclick="deleteBlock(${originalBlockIdx})" title="Excluir este bloco/andar e todas as salas e alocações dele" class="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-black uppercase tracking-wider bg-rose-600 hover:bg-rose-700 text-white rounded-md transition-all shadow-xs">
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                    <span>Excluir bloco</span>
                   </button>
                   <button onclick="openNewRoomModal(${originalBlockIdx})" class="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-black uppercase tracking-wider bg-amber-400 hover:bg-amber-300 text-stone-900 rounded-md transition-all shadow-xs">
                     <i data-lucide="plus" class="w-3.5 h-3.5"></i>
@@ -2941,15 +3031,35 @@
             </div>
         `;
 
-        if (isBlock3Floor4) {
-          const slice1 = block.rooms.slice(0, 7);
-          const slice2 = block.rooms.slice(7);
-          html += renderTableSegment(block, originalBlockIdx, slice1, 0, days, 'Parte 1 (Salas 400 a 406)');
-          html += `<div class="h-3 bg-stone-100 border-t border-b border-stone-200"></div>`;
-          html += renderTableSegment(block, originalBlockIdx, slice2, 7, days, 'Parte 2 (Salas 407 a 415)');
-        } else {
-          html += renderTableSegment(block, originalBlockIdx, block.rooms, 0, days);
+        const defaultRowsPerFileira = isBlock3Floor4 ? 7 : Math.max(block.rooms.length, 1);
+        const configuredRowsPerFileira = Number(block.roomsPerFileira);
+        const rowsPerFileira = block.roomsPerFileira === 0
+          ? Math.max(block.rooms.length, 1)
+          : (Number.isInteger(configuredRowsPerFileira) && configuredRowsPerFileira > 0
+            ? configuredRowsPerFileira
+            : defaultRowsPerFileira);
+        const fileiras = [];
+
+        for (let start = 0; start < block.rooms.length; start += rowsPerFileira) {
+          fileiras.push({
+            rooms: block.rooms.slice(start, start + rowsPerFileira),
+            start
+          });
         }
+
+        fileiras.forEach((fileira, fileiraIdx) => {
+          const needsLabel = fileiras.length > 1;
+          const firstRoom = fileira.rooms[0]?.sala || '';
+          const lastRoom = fileira.rooms[fileira.rooms.length - 1]?.sala || '';
+          const label = needsLabel
+            ? `Fileira ${fileiraIdx + 1} (${firstRoom}${firstRoom !== lastRoom ? ` a ${lastRoom}` : ''})`
+            : '';
+
+          html += renderTableSegment(block, originalBlockIdx, fileira.rooms, fileira.start, days, label);
+          if (fileiraIdx < fileiras.length - 1) {
+            html += `<div class="h-3 bg-stone-100 border-t border-b border-stone-200"></div>`;
+          }
+        });
 
         html += `</div>`;
       });
