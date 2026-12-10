@@ -2117,16 +2117,20 @@ const cSuffix = campusKey === 'CAMPUS_1' ? 'C1' : (campusKey === 'CAMPUS_2' ? 'C
       if (!rawContent) return '';
       return rawContent.split('\n').map(line => {
         const parts = line.split('|').map(s => s.trim());
-        const mainContent = parts[0];
+        const mainContent = parts[0] || '';
         const timeParts = parts[1] ? parts[1].split('/') : [];
-        const startTime = timeParts[0] ? ` ${timeParts[0]}` : '';
+        const startTime = timeParts[0] || '';
+        const endTime = timeParts[1] || '';
+        const timeLabel = startTime && endTime
+          ? ` <span class="text-[9px] font-black text-[#7a001e]">${startTime} às ${endTime}</span>`
+          : startTime
+            ? ` <span class="text-[9px] font-black text-[#7a001e]">${startTime}</span>`
+            : '';
         const normalized = normalizeTurmaText(mainContent);
         const match = normalized.match(/^(.*?)\s*\((\d+)\s*(?:alunos?)?\)\s*$/i);
-        
-        if (match) {
-          return `<span class="font-bold text-[10px] text-stone-800 block w-full border-b border-stone-100 pb-0.5 mb-0.5">${match[1]}${startTime}</span>`;
-        }
-        return `<span class="font-bold text-[10px] text-stone-800 block w-full border-b border-stone-100 pb-0.5 mb-0.5">${normalized}${startTime}</span>`;
+        const title = match ? match[1].trim() : normalized;
+
+        return `<span class="font-bold text-[10px] text-stone-800 block w-full border-b border-stone-100 pb-0.5 mb-0.5">${title}${timeLabel}</span>`;
       }).join('');
     }
 
