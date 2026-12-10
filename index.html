@@ -2466,6 +2466,21 @@ const cSuffix = campusKey === 'CAMPUS_1' ? 'C1' : (campusKey === 'CAMPUS_2' ? 'C
         event.preventDefault();
         return;
       }
+      if (event.target && event.target.closest('button')) {
+        event.preventDefault();
+        return;
+      }
+
+      const blocks = getActiveCampusBlocks();
+      const room = blocks[blockIdx]?.rooms?.[roomIdx];
+      const turma = room?.schedule?.[day];
+
+      if (!turma || !String(turma).trim()) {
+        event.preventDefault();
+        dragSource = null;
+        return;
+      }
+
       event.stopPropagation();
       closeTurmaActionMenu();
       dragSource = {
@@ -2475,21 +2490,29 @@ const cSuffix = campusKey === 'CAMPUS_1' ? 'C1' : (campusKey === 'CAMPUS_2' ? 'C
         day,
         forceDuplicate: forceDuplicate || event.ctrlKey || event.altKey
       };
-      event.dataTransfer.effectAllowed = 'copyMove';
-      event.dataTransfer.setData('text/plain', `${blockIdx}:${roomIdx}:${day}`);
+
+      if (event.dataTransfer) {
+        event.dataTransfer.effectAllowed = 'copyMove';
+        event.dataTransfer.setData('text/plain', `${activeCampus}:${blockIdx}:${roomIdx}:${day}`);
+      }
+
       const card = event.currentTarget.closest('.turma-card') || event.currentTarget;
       setTimeout(() => card.classList.add('dragging-card'), 0);
     }
 
     function handleDragEnd(event) {
       const card = event.currentTarget.closest('.turma-card') || event.currentTarget;
-      card.classList.remove('dragging-card');
+      if (card) card.classList.remove('dragging-card');
       document.querySelectorAll('.drag-over-cell').forEach(el => el.classList.remove('drag-over-cell'));
+      dragSource = null;
     }
 
     function handleDragOver(event) {
-      if (!isAdmin) return;
+      if (!isAdmin || !dragSource) return;
       event.preventDefault();
+      if (event.dataTransfer) {
+        event.dataTransfer.dropEffect = (dragSource.forceDuplicate || event.ctrlKey || event.altKey) ? 'copy' : 'move';
+      }
       event.currentTarget.classList.add('drag-over-cell');
     }
 
@@ -2507,30 +2530,50 @@ const cSuffix = campusKey === 'CAMPUS_1' ? 'C1' : (campusKey === 'CAMPUS_2' ? 'C
 
       const { blockIdx: srcB, roomIdx: srcR, day: srcD, forceDuplicate } = dragSource;
       const isDuplicate = forceDuplicate || event.ctrlKey || event.altKey;
+      const blocks = getActiveCampusBlocks();
+      const srcRoom = blocks[srcB]?.rooms?.[srcR];
+      const destRoom = blocks[targetBlockIdx]?.rooms?.[targetRoomIdx];
+
+      if (!srcRoom || !destRoom) {
+        dragSource = null;
+        return;
+      }
 
       if (srcB === targetBlockIdx && srcR === targetRoomIdx && srcD === targetDay) {
         dragSource = null;
         return;
       }
 
-      const blocks = getActiveCampusBlocks();
-      const srcRoom = blocks[srcB].rooms[srcR];
-      const destRoom = blocks[targetBlockIdx].rooms[targetRoomIdx];
-
+      srcRoom.schedule = srcRoom.schedule || {};
+      destRoom.schedule = destRoom.schedule || {};
       srcRoom.pmr = srcRoom.pmr || {};
       destRoom.pmr = destRoom.pmr || {};
 
-      const srcLines = (srcRoom.schedule[srcD] || '').split('\n');
-      const srcTurma = srcLines[0] || ''; 
-      
+      const srcTurmas = String(srcRoom.schedule[srcD] || '').trim();
+      const destTurmas = String(destRoom.schedule[targetDay] || '').trim();
+
+      if (!srcTurmas) {
+        dragSource = null;
+        return;
+      }
+
       if (isDuplicate) {
-        destRoom.schedule[targetDay] = destRoom.schedule[targetDay] ? destRoom.schedule[targetDay] + '\n' + srcTurma : srcTurma;
-        showToast(`Turma duplicada!`);
+        const linhasDestino = destTurmas ? destTurmas.split('\n').filter(Boolean) : [];
+        const linhasOrigem = srcTurmas.split('\n').filter(Boolean);
+        destRoom.schedule[targetDay] = [...linhasDestino, ...linhasOrigem].join('\n');
+        destRoom.pmr[targetDay] = !!destRoom.pmr[targetDay] || !!srcRoom.pmr[srcD];
+        showToast(`Programação duplicada para ${destRoom.sala} (${targetDay})!`);
       } else {
-        const destLines = (destRoom.schedule[targetDay] || '').split('\n');
-        destRoom.schedule[targetDay] = destLines.length > 0 ? destLines[0] : '';
-        srcRoom.schedule[srcD] = srcLines.length > 0 ? srcLines[0] : '';
-        showToast(`Turmas trocadas!`);
+        destRoom.schedule[targetDay] = srcTurmas;
+        srcRoom.schedule[srcD] = destTurmas;
+        const srcPmr = !!srcRoom.pmr[srcD];
+        const destPmr = !!destRoom.pmr[targetDay];
+        destRoom.pmr[targetDay] = srcPmr;
+        srcRoom.pmr[srcD] = destPmr;
+
+        showToast(destTurmas
+          ? `Programações trocadas entre as salas ${srcRoom.sala} e ${destRoom.sala}.`
+          : `Programação movida para ${destRoom.sala} (${targetDay})!`);
       }
 
       dragSource = null;
