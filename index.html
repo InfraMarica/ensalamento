@@ -522,14 +522,54 @@
           </div>
         </div>
 
-        <div class="grid grid-cols-2 gap-3 pt-1">
-          <div>
-            <label class="block text-xs font-bold text-stone-700 mb-1">Horário Início</label>
-            <input type="time" id="distHoraInicio" class="w-full px-3 py-1.5 text-xs bg-stone-50 border border-stone-200 rounded-lg focus:outline-none focus:border-[#7a001e] font-bold text-stone-900">
+        <div class="pt-1">
+          <div class="mb-2">
+            <label class="block text-xs font-black uppercase tracking-wider text-[#7a001e]">Horários por dia (opcional)</label>
+            <p class="text-[10px] text-stone-500">Preencha início e término separadamente para cada dia marcado.</p>
           </div>
-          <div>
-            <label class="block text-xs font-bold text-stone-700 mb-1">Horário Fim</label>
-            <input type="time" id="distHoraFim" class="w-full px-3 py-1.5 text-xs bg-stone-50 border border-stone-200 rounded-lg focus:outline-none focus:border-[#7a001e] font-bold text-stone-900">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+            <div class="bg-stone-50 p-2 rounded-lg border border-stone-200">
+              <label class="block text-[10px] font-bold text-stone-700 mb-1">Segunda-feira</label>
+              <div class="grid grid-cols-2 gap-2">
+                <label class="text-[9px] text-stone-500">Início<input type="time" id="distHInSeg" class="w-full text-xs p-1 border border-stone-300 rounded mt-0.5"></label>
+                <label class="text-[9px] text-stone-500">Término<input type="time" id="distHFimSeg" class="w-full text-xs p-1 border border-stone-300 rounded mt-0.5"></label>
+              </div>
+            </div>
+            <div class="bg-stone-50 p-2 rounded-lg border border-stone-200">
+              <label class="block text-[10px] font-bold text-stone-700 mb-1">Terça-feira</label>
+              <div class="grid grid-cols-2 gap-2">
+                <label class="text-[9px] text-stone-500">Início<input type="time" id="distHInTer" class="w-full text-xs p-1 border border-stone-300 rounded mt-0.5"></label>
+                <label class="text-[9px] text-stone-500">Término<input type="time" id="distHFimTer" class="w-full text-xs p-1 border border-stone-300 rounded mt-0.5"></label>
+              </div>
+            </div>
+            <div class="bg-stone-50 p-2 rounded-lg border border-stone-200">
+              <label class="block text-[10px] font-bold text-stone-700 mb-1">Quarta-feira</label>
+              <div class="grid grid-cols-2 gap-2">
+                <label class="text-[9px] text-stone-500">Início<input type="time" id="distHInQua" class="w-full text-xs p-1 border border-stone-300 rounded mt-0.5"></label>
+                <label class="text-[9px] text-stone-500">Término<input type="time" id="distHFimQua" class="w-full text-xs p-1 border border-stone-300 rounded mt-0.5"></label>
+              </div>
+            </div>
+            <div class="bg-stone-50 p-2 rounded-lg border border-stone-200">
+              <label class="block text-[10px] font-bold text-stone-700 mb-1">Quinta-feira</label>
+              <div class="grid grid-cols-2 gap-2">
+                <label class="text-[9px] text-stone-500">Início<input type="time" id="distHInQui" class="w-full text-xs p-1 border border-stone-300 rounded mt-0.5"></label>
+                <label class="text-[9px] text-stone-500">Término<input type="time" id="distHFimQui" class="w-full text-xs p-1 border border-stone-300 rounded mt-0.5"></label>
+              </div>
+            </div>
+            <div class="bg-stone-50 p-2 rounded-lg border border-stone-200">
+              <label class="block text-[10px] font-bold text-stone-700 mb-1">Sexta-feira</label>
+              <div class="grid grid-cols-2 gap-2">
+                <label class="text-[9px] text-stone-500">Início<input type="time" id="distHInSex" class="w-full text-xs p-1 border border-stone-300 rounded mt-0.5"></label>
+                <label class="text-[9px] text-stone-500">Término<input type="time" id="distHFimSex" class="w-full text-xs p-1 border border-stone-300 rounded mt-0.5"></label>
+              </div>
+            </div>
+            <div class="bg-stone-50 p-2 rounded-lg border border-stone-200">
+              <label class="block text-[10px] font-bold text-stone-700 mb-1">Sábado</label>
+              <div class="grid grid-cols-2 gap-2">
+                <label class="text-[9px] text-stone-500">Início<input type="time" id="distHInSab" class="w-full text-xs p-1 border border-stone-300 rounded mt-0.5"></label>
+                <label class="text-[9px] text-stone-500">Término<input type="time" id="distHFimSab" class="w-full text-xs p-1 border border-stone-300 rounded mt-0.5"></label>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -2218,8 +2258,10 @@ const cSuffix = campusKey === 'CAMPUS_1' ? 'C1' : (campusKey === 'CAMPUS_2' ? 'C
       document.getElementById('autoDistErrorMsg').innerText = '';
       document.getElementById('distCurso').value = '';
       document.getElementById('distQtdAlunos').value = '';
-      document.getElementById('distHoraInicio').value = '';
-      document.getElementById('distHoraFim').value = '';
+      ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sab'].forEach(d => {
+        document.getElementById(`distHIn${d}`).value = '';
+        document.getElementById(`distHFim${d}`).value = '';
+      });
       document.getElementById('distAcessibilidade').checked = false;
       document.getElementById('distCampusPref').value = activeCampus === 'CAMPUS_1' ? 'ONLY_C1' : 'ONLY_C2';
       updateDistBlocoOptions();
@@ -2279,13 +2321,23 @@ const cSuffix = campusKey === 'CAMPUS_1' ? 'C1' : (campusKey === 'CAMPUS_2' ? 'C
       const curso = document.getElementById('distCurso').value;
       const letra = document.getElementById('distTurmaLetra').value;
       const qtd = parseInt(document.getElementById('distQtdAlunos').value) || 0;
-      const start = document.getElementById('distHoraInicio').value || '00:00';
-      const end = document.getElementById('distHoraFim').value || '00:00';
-      
       if (!curso || qtd <= 0) return;
 
-      const turmaBase = letra ? `${periodo} ${curso} ${letra}` : `${periodo} ${curso}`;
-      const turmaNome = start !== '00:00' && end !== '00:00' ? `${turmaBase} (${qtd})|${start}/${end}` : `${turmaBase} (${qtd})`;
+      const getTurmaNome = (dayKey) => {
+        const suffixByDay = {
+          'SEGUNDA': 'Seg',
+          'TERÇA': 'Ter',
+          'QUARTA': 'Qua',
+          'QUINTA': 'Qui',
+          'SEXTA': 'Sex',
+          'SÁBADO': 'Sab'
+        };
+        const suffix = suffixByDay[dayKey];
+        const hIn = document.getElementById(`distHIn${suffix}`).value;
+        const hFim = document.getElementById(`distHFim${suffix}`).value;
+        const base = letra ? `${periodo} ${curso} ${letra}` : `${periodo} ${curso}`;
+        return (hIn && hFim) ? `${base} (${qtd})|${hIn}/${hFim}` : `${base} (${qtd})`;
+      };
 
       const campusPref = document.getElementById('distCampusPref').value;
       const blocoPref = document.getElementById('distBlocoPref').value;
@@ -2350,6 +2402,7 @@ const cSuffix = campusKey === 'CAMPUS_1' ? 'C1' : (campusKey === 'CAMPUS_2' ? 'C
 
         let allPossible = true;
         for (const dObj of activeDays) {
+          const tNome = getTurmaNome(dObj.day);
           const eligible = roomsInScope.filter(r => {
             const isLab = /lab|info|informática/i.test(`${r.sala} ${r.subtitulo}`);
             if (dObj.needsLab !== isLab) return false;
@@ -2359,7 +2412,7 @@ const cSuffix = campusKey === 'CAMPUS_1' ? 'C1' : (campusKey === 'CAMPUS_2' ? 'C
             const currentSched = r.schedule[dObj.day];
             if (currentSched) {
               const lines = currentSched.split('\n');
-              return lines.every(line => !checkConflict(line, turmaNome));
+              return lines.every(line => !checkConflict(line, tNome));
             }
             return true;
           });
@@ -2387,7 +2440,7 @@ const cSuffix = campusKey === 'CAMPUS_1' ? 'C1' : (campusKey === 'CAMPUS_2' ? 'C
       Object.keys(dayAllocations).forEach(d => {
         const room = dayAllocations[d];
         const existing = room.schedule[d] ? room.schedule[d] + '\n' : '';
-        room.schedule[d] = existing + turmaNome;
+        room.schedule[d] = existing + getTurmaNome(d);
         if (requiresAcessibilidade) {
           room.pmr = room.pmr || {};
           room.pmr[d] = true;
