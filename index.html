@@ -1528,7 +1528,7 @@ const cSuffix = campusKey === 'CAMPUS_1' ? 'C1' : (campusKey === 'CAMPUS_2' ? 'C
       remainder = remainder.replace(/\bper[ií]odo\b/gi, ' ').replace(/\bturma\b/gi, ' ').replace(/\s+/g, ' ').trim();
 
       const periodLabel = periodNum !== 99
-        ? `${periodNum}º Período`
+        ? (remainder ? `${periodNum}º Período ${remainder.toUpperCase()}` : `${periodNum}º Período`)
         : (remainder ? remainder : cleaned);
 
       return {
