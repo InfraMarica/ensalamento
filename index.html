@@ -522,6 +522,17 @@
           </div>
         </div>
 
+        <div class="grid grid-cols-2 gap-3 pt-1">
+          <div>
+            <label class="block text-xs font-bold text-stone-700 mb-1">Horário Início</label>
+            <input type="time" id="distHoraInicio" class="w-full px-3 py-1.5 text-xs bg-stone-50 border border-stone-200 rounded-lg focus:outline-none focus:border-[#7a001e] font-bold text-stone-900">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-stone-700 mb-1">Horário Fim</label>
+            <input type="time" id="distHoraFim" class="w-full px-3 py-1.5 text-xs bg-stone-50 border border-stone-200 rounded-lg focus:outline-none focus:border-[#7a001e] font-bold text-stone-900">
+          </div>
+        </div>
+
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
           <div>
             <label class="block text-xs font-bold text-stone-700 mb-1">Qtd. de Alunos</label>
@@ -699,7 +710,7 @@
         <div class="pt-2">
           <div class="flex items-center justify-between mb-2">
             <span class="block text-[11px] font-black uppercase tracking-wider text-[#7a001e]">Turmas Alocadas por Dia</span>
-            <span class="text-[10px] text-stone-400 font-semibold">Ex: 4º Direito A (50)</span>
+            <span class="text-[10px] text-stone-400 font-semibold">Ex: 4º Direito A (50) - 19:00/22:00</span>
           </div>
           
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -1418,7 +1429,7 @@
 
     // EXTRAÇÃO INTELIGENTE DAS ALOCAÇÕES DO MAPA PARA A VISÃO "SALAS POR CURSO"
     function formatShortRoomCode(roomName, campusKey) {
-      const cSuffix = campusKey === 'CAMPUS_1' ? 'C1' : (campusKey === 'CAMPUS_2' ? 'C2' : campusKey);
+const cSuffix = campusKey === 'CAMPUS_1' ? 'C1' : (campusKey === 'CAMPUS_2' ? 'C2' : campusKey);
       const clean = (roomName || '').trim();
 
       if (/^lij$/i.test(clean)) {
@@ -2064,18 +2075,19 @@
 
     function formatTurmaCardContent(rawContent) {
       if (!rawContent) return '';
-      const normalized = normalizeTurmaText(rawContent.trim());
-      const match = normalized.match(/^(.*?)\s*\((\d+)\s*(?:alunos?)?\)\s*$/i);
-      const paddingRight = isAdmin ? 'pr-3' : '';
-      if (match) {
-        const turmaTitle = match[1].trim().replace(/\n/g, '<br>');
-        const qtd = match[2];
-        return `
-          <span class="font-bold text-[11px] text-stone-800 leading-tight block w-full ${paddingRight}">${turmaTitle}</span>
-          <span class="inline-block text-[9.5px] font-bold text-stone-600 bg-stone-100 border border-stone-200/80 px-1.5 py-0.2 rounded-md mt-0.5">${qtd} alunos</span>
-        `;
-      }
-      return `<span class="font-bold text-[11px] text-stone-800 leading-tight block w-full ${paddingRight}">${normalized.replace(/\n/g, '<br>')}</span>`;
+      return rawContent.split('\n').map(line => {
+        const parts = line.split('|').map(s => s.trim());
+        const mainContent = parts[0];
+        const timeParts = parts[1] ? parts[1].split('/') : [];
+        const startTime = timeParts[0] ? ` ${timeParts[0]}` : '';
+        const normalized = normalizeTurmaText(mainContent);
+        const match = normalized.match(/^(.*?)\s*\((\d+)\s*(?:alunos?)?\)\s*$/i);
+        
+        if (match) {
+          return `<span class="font-bold text-[10px] text-stone-800 block w-full border-b border-stone-100 pb-0.5 mb-0.5">${match[1]}${startTime}</span>`;
+        }
+        return `<span class="font-bold text-[10px] text-stone-800 block w-full border-b border-stone-100 pb-0.5 mb-0.5">${normalized}${startTime}</span>`;
+      }).join('');
     }
 
     function openTurmaActionMenu(event, blockIdx, roomIdx, day) {
@@ -2156,7 +2168,7 @@
       showToast(`Turma "${turmaRemovida}" removida da ${room.sala} (${day})!`);
     }
 
-    // ==================== DISTRIBUIÇÃO AUTOMÁTICA COM SELEÇÃO OPCIONAL DE BLOCO ====================
+    // DISTRIBUIÇÃO COM SUPORTE A HORÁRIOS E MÚLTIPLAS TURMAS
     function updateDistBlocoOptions() {
       const campusPref = document.getElementById('distCampusPref').value;
       const selectEl = document.getElementById('distBlocoPref');
@@ -2175,7 +2187,6 @@
         const cLabel = formatCampusDisplayName(cKey);
         if (blocks.length === 0) return;
 
-        // Identifica grupos de blocos com múltiplos andares (ex: BLOCO 3)
         const macroCounts = {};
         blocks.forEach(b => {
           const m = (b.bloco || '').match(/^(BLOCO\s*\d+(?:\s*E\s*\d+)?)/i);
@@ -2186,7 +2197,6 @@
         });
 
         html += `<optgroup label="── ${cLabel} ──">`;
-
         Object.keys(macroCounts).forEach(macroName => {
           if (macroCounts[macroName] > 1) {
             html += `<option value="MACRO:${cKey}||${macroName}">Todos do ${macroName} (${cLabel})</option>`;
@@ -2196,7 +2206,6 @@
         blocks.forEach(b => {
           html += `<option value="EXACT:${cKey}||${b.bloco}">${b.bloco}</option>`;
         });
-
         html += `</optgroup>`;
       });
 
@@ -2209,6 +2218,8 @@
       document.getElementById('autoDistErrorMsg').innerText = '';
       document.getElementById('distCurso').value = '';
       document.getElementById('distQtdAlunos').value = '';
+      document.getElementById('distHoraInicio').value = '';
+      document.getElementById('distHoraFim').value = '';
       document.getElementById('distAcessibilidade').checked = false;
       document.getElementById('distCampusPref').value = activeCampus === 'CAMPUS_1' ? 'ONLY_C1' : 'ONLY_C2';
       updateDistBlocoOptions();
@@ -2241,6 +2252,22 @@
       }
     }
 
+    function parseTime(timeStr) {
+      const [h, m] = timeStr.split(':').map(Number);
+      return h * 60 + m;
+    }
+
+    function checkConflict(sched1, sched2) {
+      if (!sched1 || !sched2) return false;
+      const getInterval = (s) => {
+        const tMatch = s.match(/(\d{2}:\d{2})\/(\d{2}:\d{2})/);
+        if (!tMatch) return { start: 0, end: 1440 };
+        return { start: parseTime(tMatch[1]), end: parseTime(tMatch[2]) };
+      };
+      const i1 = getInterval(sched1), i2 = getInterval(sched2);
+      return i1.start < i2.end && i2.start < i1.end;
+    }
+
     function executeAutoDistribution(e) {
       e.preventDefault();
       if (!isAdmin) return;
@@ -2249,29 +2276,19 @@
       errBox.classList.add('hidden');
 
       const periodo = document.getElementById('distPeriodo').value;
-      const cursoSelecionado = document.getElementById('distCurso').value;
+      const curso = document.getElementById('distCurso').value;
       const letra = document.getElementById('distTurmaLetra').value;
-      const qtdAlunos = parseInt(document.getElementById('distQtdAlunos').value) || 0;
+      const qtd = parseInt(document.getElementById('distQtdAlunos').value) || 0;
+      const start = document.getElementById('distHoraInicio').value || '00:00';
+      const end = document.getElementById('distHoraFim').value || '00:00';
       
-      if (!cursoSelecionado) {
-        errBox.classList.remove('hidden');
-        errMsg.innerText = 'Selecione um curso para a turma.';
-        safeCreateIcons();
-        return;
-      }
+      if (!curso || qtd <= 0) return;
 
-      if (qtdAlunos <= 0) {
-        errBox.classList.remove('hidden');
-        errMsg.innerText = 'Informe a quantidade válida de alunos da turma.';
-        safeCreateIcons();
-        return;
-      }
-
-      const turmaBase = letra ? `${periodo} ${cursoSelecionado} ${letra}` : `${periodo} ${cursoSelecionado}`;
-      const turmaNome = `${turmaBase} (${qtdAlunos})`;
+      const turmaBase = letra ? `${periodo} ${curso} ${letra}` : `${periodo} ${curso}`;
+      const turmaNome = start !== '00:00' && end !== '00:00' ? `${turmaBase} (${qtd})|${start}/${end}` : `${turmaBase} (${qtd})`;
 
       const campusPref = document.getElementById('distCampusPref').value;
-      const blocoPref = document.getElementById('distBlocoPref') ? document.getElementById('distBlocoPref').value : 'ANY';
+      const blocoPref = document.getElementById('distBlocoPref').value;
       const requiresAcessibilidade = document.getElementById('distAcessibilidade').checked;
 
       const daysMap = [
@@ -2288,62 +2305,31 @@
         needsLab: document.getElementById(d.labId).checked
       }));
 
-      if (activeDays.length === 0) {
-        errBox.classList.remove('hidden');
-        errMsg.innerText = 'Selecione ao menos um dia da semana para a turma.';
-        safeCreateIcons();
-        return;
-      }
-
       let campusOrder = [];
       if (campusPref === 'ONLY_C2') campusOrder = ['CAMPUS_2'];
       else if (campusPref === 'ONLY_C1') campusOrder = ['CAMPUS_1'];
       else if (campusPref === 'PREF_C2') campusOrder = ['CAMPUS_2', 'CAMPUS_1'];
       else if (campusPref === 'PREF_C1') campusOrder = ['CAMPUS_1', 'CAMPUS_2'];
 
-      // Se o utilizador selecionou um bloco específico, direciona para o campus daquele bloco
-      let specificCampusKey = null;
       let specificBlockRule = null;
-      let specificBlockLabel = '';
-
       if (blocoPref && blocoPref !== 'ANY') {
-        const [ruleType, rest] = blocoPref.split(':');
-        const [cKey, bTarget] = (rest || '').split('||');
-        if (cKey && bTarget) {
-          specificCampusKey = cKey;
-          specificBlockRule = { type: ruleType, target: bTarget };
-          specificBlockLabel = bTarget;
-          campusOrder = [cKey];
+        const separatorIndex = blocoPref.indexOf(':');
+        const ruleType = separatorIndex >= 0 ? blocoPref.slice(0, separatorIndex) : '';
+        const rest = separatorIndex >= 0 ? blocoPref.slice(separatorIndex + 1) : '';
+        const campusSeparatorIndex = rest.indexOf('||');
+        const cKey = campusSeparatorIndex >= 0 ? rest.slice(0, campusSeparatorIndex) : '';
+        const target = campusSeparatorIndex >= 0 ? rest.slice(campusSeparatorIndex + 2) : '';
+
+        if (!['EXACT', 'MACRO'].includes(ruleType) || !cKey || !target || !multiCampusData[cKey]) {
+          errBox.classList.remove('hidden');
+          errMsg.innerText = 'Não foi possível identificar o campus ou bloco selecionado. Atualize a seleção do bloco e tente novamente.';
+          safeCreateIcons();
+          return;
         }
+
+        specificBlockRule = { type: ruleType, target: target.trim() };
+        campusOrder = [cKey];
       }
-
-      const matchesSelectedBlock = (blockName) => {
-        if (!specificBlockRule) return true;
-        if (specificBlockRule.type === 'EXACT') {
-          return blockName === specificBlockRule.target;
-        }
-        if (specificBlockRule.type === 'MACRO') {
-          return (blockName || '').toUpperCase().startsWith(specificBlockRule.target.toUpperCase());
-        }
-        return true;
-      };
-
-      const isLabRoom = (r) => {
-        const full = `${r.sala} ${r.subtitulo || ''}`.toLowerCase();
-        return full.includes('lab') || full.includes('informática') || full.includes('info');
-      };
-
-      const hasCapacity = (r) => {
-        if (!r.capacidade) return true;
-        const cap = parseInt(r.capacidade) || 0;
-        return cap >= qtdAlunos;
-      };
-
-      const isAccessibleRoom = (r) => {
-        if (!requiresAcessibilidade) return true;
-        const andar = (r.andar || '').toLowerCase();
-        return r.acessibilidade === true || andar.includes('térreo') || andar.includes('terreo') || andar.includes('1°') || andar.includes('1º');
-      };
 
       let allocationSuccess = false;
       let chosenCampus = null;
@@ -2351,119 +2337,57 @@
 
       for (const cKey of campusOrder) {
         const blocks = multiCampusData[cKey] || [];
-        const blockFilteredRooms = [];
-        const allCampusRooms = [];
-
-        blocks.forEach(b => {
-          const blockMatches = matchesSelectedBlock(b.bloco);
-          b.rooms.forEach(r => {
-            allCampusRooms.push(r);
-            if (blockMatches) blockFilteredRooms.push(r);
-          });
+        const normalizeBlockName = value => String(value || '').trim().replace(/\\s+/g, ' ').toLocaleUpperCase('pt-BR');
+        const targetBlockName = specificBlockRule ? normalizeBlockName(specificBlockRule.target) : '';
+        const eligibleBlocks = blocks.filter(block => {
+          if (!specificBlockRule) return true;
+          const blockName = normalizeBlockName(block.bloco);
+          if (specificBlockRule.type === 'EXACT') return blockName === targetBlockName;
+          return blockName === targetBlockName || blockName.startsWith(`${targetBlockName} `) || blockName.startsWith(`${targetBlockName}-`);
         });
+        const roomsInScope = eligibleBlocks.flatMap(block => block.rooms || []);
+        const roomCandidates = {};
 
-        const regularDays = activeDays.filter(d => !d.needsLab).map(d => d.day);
-        const labDays = activeDays.filter(d => d.needsLab).map(d => d.day);
-
-        const candidateRegularRoomsByDay = {};
-
-        if (regularDays.length > 0) {
-          const eligibleRegularRooms = blockFilteredRooms.filter(r =>
-            !isLabRoom(r) && isAccessibleRoom(r) && hasCapacity(r)
-          );
-
-          eligibleRegularRooms.sort((a, b) => {
-            const capA = parseInt(a.capacidade) || 999;
-            const capB = parseInt(b.capacidade) || 999;
-            return capA - capB;
+        let allPossible = true;
+        for (const dObj of activeDays) {
+          const eligible = roomsInScope.filter(r => {
+            const isLab = /lab|info|informática/i.test(`${r.sala} ${r.subtitulo}`);
+            if (dObj.needsLab !== isLab) return false;
+            if (requiresAcessibilidade && !(r.acessibilidade || /térreo|terreo|1°|1º/i.test(r.andar))) return false;
+            if (r.capacidade && parseInt(r.capacidade) < qtd) return false;
+            
+            const currentSched = r.schedule[dObj.day];
+            if (currentSched) {
+              const lines = currentSched.split('\n');
+              return lines.every(line => !checkConflict(line, turmaNome));
+            }
+            return true;
           });
 
-          let regularAllocationPossible = true;
-          for (const day of regularDays) {
-            const freeRoom = eligibleRegularRooms.find(room =>
-              !room.schedule[day] || room.schedule[day].trim() === ''
-            );
-            if (!freeRoom) {
-              regularAllocationPossible = false;
-              break;
-            }
-            candidateRegularRoomsByDay[day] = freeRoom;
-          }
-
-          if (!regularAllocationPossible) {
-            continue;
-          }
+          if (eligible.length === 0) { allPossible = false; break; }
+          eligible.sort((a, b) => parseInt(a.capacidade) - parseInt(b.capacidade));
+          roomCandidates[dObj.day] = eligible[0];
         }
 
-        let candidateLabRoomsByDay = {};
-        let labAllocationPossible = true;
-
-        if (labDays.length > 0) {
-          // Prioriza laboratórios dentro do bloco selecionado; se o bloco não tiver lab, procura no campus
-          let eligibleLabRooms = blockFilteredRooms.filter(r => isLabRoom(r) && isAccessibleRoom(r) && hasCapacity(r));
-          if (eligibleLabRooms.length === 0) {
-            eligibleLabRooms = allCampusRooms.filter(r => isLabRoom(r) && isAccessibleRoom(r) && hasCapacity(r));
-          }
-
-          eligibleLabRooms.sort((a, b) => {
-            const capA = parseInt(a.capacidade) || 999;
-            const capB = parseInt(b.capacidade) || 999;
-            return capA - capB;
-          });
-
-          let singleLab = null;
-          for (const lRoom of eligibleLabRooms) {
-            if (labDays.every(d => !lRoom.schedule[d] || lRoom.schedule[d].trim() === '')) {
-              singleLab = lRoom;
-              break;
-            }
-          }
-
-          if (singleLab) {
-            labDays.forEach(d => candidateLabRoomsByDay[d] = singleLab);
-          } else {
-            for (const d of labDays) {
-              const freeLab = eligibleLabRooms.find(lRoom => !lRoom.schedule[d] || lRoom.schedule[d].trim() === '');
-              if (freeLab) {
-                candidateLabRoomsByDay[d] = freeLab;
-              } else {
-                labAllocationPossible = false;
-                break;
-              }
-            }
-          }
-
-          if (!labAllocationPossible) {
-            continue;
-          }
+        if (allPossible) {
+          chosenCampus = cKey;
+          dayAllocations = roomCandidates;
+          allocationSuccess = true;
+          break;
         }
-
-        chosenCampus = cKey;
-        regularDays.forEach(d => dayAllocations[d] = candidateRegularRoomsByDay[d]);
-        labDays.forEach(d => dayAllocations[d] = candidateLabRoomsByDay[d]);
-        allocationSuccess = true;
-        break;
       }
 
       if (!allocationSuccess) {
         errBox.classList.remove('hidden');
-        let failReason = specificBlockLabel
-          ? `Nenhuma sala livre em "${specificBlockLabel}" comporta ${qtdAlunos} alunos nos dias selecionados.`
-          : `Nenhuma sala comporta ${qtdAlunos} alunos atendendo aos critérios solicitados.`;
-        if (requiresAcessibilidade) {
-          failReason += ` Verifique a disponibilidade de salas térreas ou com Acessibilidade que comportem ${qtdAlunos} alunos.`;
-        }
-        if (activeDays.some(d => d.needsLab)) {
-          failReason += ` Verifique se os Laboratórios de Informática comportam ${qtdAlunos} alunos nos dias marcados.`;
-        }
-        errMsg.innerText = failReason;
+        errMsg.innerText = 'Não há salas disponíveis para este horário e quantidade de alunos nos dias selecionados.';
         safeCreateIcons();
         return;
       }
 
       Object.keys(dayAllocations).forEach(d => {
         const room = dayAllocations[d];
-        room.schedule[d] = turmaNome;
+        const existing = room.schedule[d] ? room.schedule[d] + '\n' : '';
+        room.schedule[d] = existing + turmaNome;
         if (requiresAcessibilidade) {
           room.pmr = room.pmr || {};
           room.pmr[d] = true;
@@ -2472,16 +2396,11 @@
 
       saveToStorage();
       closeAutoDistModal();
-      if (activeViewMode === 'ROOMS') {
-        switchCampus(chosenCampus);
-        if (specificBlockRule && specificBlockRule.type === 'EXACT') {
-          setFilter(specificBlockRule.target);
-        }
-      } else {
-        renderActiveView();
+      switchCampus(chosenCampus);
+      if (specificBlockRule && specificBlockRule.type === 'EXACT') {
+        setFilter(specificBlockRule.target);
       }
-      safeCreateIcons();
-      showToast(`Turma "${turmaNome}" alocada com sucesso no ${formatCampusDisplayName(chosenCampus)} (${getShiftDisplayName()})!`);
+      showToast(`Turma alocada no ${formatCampusDisplayName(chosenCampus)}!`);
     }
 
     // DRAG & DROP + DUPLICAR TURMA
@@ -2544,28 +2463,17 @@
       srcRoom.pmr = srcRoom.pmr || {};
       destRoom.pmr = destRoom.pmr || {};
 
-      const srcTurma = srcRoom.schedule[srcD] || '';
-      const srcPmr = !!srcRoom.pmr[srcD];
-
-      const destTurma = destRoom.schedule[targetDay] || '';
-      const destPmr = !!destRoom.pmr[targetDay];
-
+      const srcLines = (srcRoom.schedule[srcD] || '').split('\n');
+      const srcTurma = srcLines[0] || ''; 
+      
       if (isDuplicate) {
-        destRoom.schedule[targetDay] = srcTurma;
-        destRoom.pmr[targetDay] = srcPmr;
-        showToast(`Turma "${srcTurma}" duplicada para ${destRoom.sala} (${targetDay})!`);
+        destRoom.schedule[targetDay] = destRoom.schedule[targetDay] ? destRoom.schedule[targetDay] + '\n' + srcTurma : srcTurma;
+        showToast(`Turma duplicada!`);
       } else {
-        destRoom.schedule[targetDay] = srcTurma;
-        destRoom.pmr[targetDay] = srcPmr;
-
-        srcRoom.schedule[srcD] = destTurma;
-        srcRoom.pmr[srcD] = destPmr;
-
-        if (destTurma) {
-          showToast(`Turmas trocadas entre ${srcRoom.sala} e ${destRoom.sala}!`);
-        } else {
-          showToast(`Turma "${srcTurma}" movida para ${destRoom.sala} (${targetDay})!`);
-        }
+        const destLines = (destRoom.schedule[targetDay] || '').split('\n');
+        destRoom.schedule[targetDay] = destLines.length > 0 ? destLines[0] : '';
+        srcRoom.schedule[srcD] = srcLines.length > 0 ? srcLines[0] : '';
+        showToast(`Turmas trocadas!`);
       }
 
       dragSource = null;
@@ -2587,13 +2495,13 @@
       if (copyClipboard) {
         const blocks = getActiveCampusBlocks();
         const room = blocks[blockIdx].rooms[roomIdx];
-        room.schedule[day] = copyClipboard.turma;
+        room.schedule[day] = room.schedule[day] ? room.schedule[day] + '\n' + copyClipboard.turma : copyClipboard.turma;
         room.pmr = room.pmr || {};
         room.pmr[day] = copyClipboard.pmr;
         saveToStorage();
         renderActiveView();
         safeCreateIcons();
-        showToast(`"${copyClipboard.turma}" colada na ${room.sala} (${day})!`);
+        showToast(`Turma colada!`);
         return;
       }
       openEditModal(blockIdx, roomIdx);
@@ -2760,10 +2668,10 @@
         room.schedule && Object.values(room.schedule).some(value => String(value || '').trim())
       );
       const warning = hasAllocations
-        ? '\\n\\nAtenção: o bloco contém alocações de turmas.'
+        ? '\n\nAtenção: o bloco contém alocações de turmas.'
         : '';
 
-      if (!confirm(`Excluir "${block.bloco}" e suas ${roomCount} salas?${warning}\\n\\nEssa ação não pode ser desfeita.`)) return;
+      if (!confirm(`Excluir "${block.bloco}" e suas ${roomCount} salas?${warning}\n\nEssa ação não pode ser desfeita.`)) return;
 
       blocks.splice(blockIdx, 1);
       if (selectedBlockFilter === block.bloco) selectedBlockFilter = 'ALL';
@@ -2787,7 +2695,7 @@
         : (isBlock3Floor4 ? 7 : Math.max(block.rooms.length, 1));
 
       const answer = prompt(
-        `Quantas salas devem aparecer em cada fileira de "${block.bloco}"?\\nDigite 0 para mostrar todas as salas em uma única fileira.`,
+        `Quantas salas devem aparecer em cada fileira de "${block.bloco}"?\nDigite 0 para mostrar todas as salas em uma única fileira.`,
         String(defaultValue)
       );
 
